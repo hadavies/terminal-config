@@ -47,8 +47,8 @@ exec zsh
 ## Notes
 
 - Auth tokens and session data stay local (not synced)
-- Requires Homebrew for dependency installation
-- Tested on macOS with zsh
+- Uses Homebrew on macOS, dnf on Fedora (starship via its official installer)
+- Tested on macOS and Fedora with zsh
 
 ## Customize
 

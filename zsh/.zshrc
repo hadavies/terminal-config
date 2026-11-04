@@ -9,18 +9,22 @@ setopt HIST_IGNORE_DUPS
 setopt HIST_IGNORE_ALL_DUPS
 setopt HIST_FIND_NO_DUPS
 
+# Emacs keymap first, so later bindings land in it (zsh picks vi mode if
+# $EDITOR contains "vi", which would silently drop them)
+bindkey -e
+
 # Enable zsh completion system
 autoload -Uz compinit && compinit
 zstyle ':completion:*' matcher-list 'm:{a-z}={A-Z}'
 
-# Ghostty shell integration (fixes bracketed paste)
-if [[ -n "$GHOSTTY_RESOURCES_DIR" ]]; then
+# Ghostty shell integration (normally auto-injected; this covers ssh/su/nested shells)
+if [[ -n "$GHOSTTY_RESOURCES_DIR" && -f "$GHOSTTY_RESOURCES_DIR/shell-integration/zsh/ghostty-integration" ]]; then
   source "$GHOSTTY_RESOURCES_DIR/shell-integration/zsh/ghostty-integration"
 fi
 
-eval "$($HOME/.local/bin/mise activate zsh)" # added by https://mise.run/zsh
 export PATH="$HOME/.local/bin:$PATH"
-export PATH="/opt/homebrew/opt/openjdk/bin:$PATH"
+[ -x "$HOME/.local/bin/mise" ] && eval "$($HOME/.local/bin/mise activate zsh)" # added by https://mise.run/zsh
+[ -d /opt/homebrew/opt/openjdk/bin ] && export PATH="/opt/homebrew/opt/openjdk/bin:$PATH"
 export TF_PLUGIN_CACHE_DIR="$HOME/.terraform.d/plugin-cache"
 
 # Added by LM Studio CLI (lms)
@@ -28,29 +32,40 @@ export PATH="$PATH:$HOME/.lmstudio/bin"
 # End of LM Studio CLI section
 
 # Starship prompt
-eval "$(starship init zsh)"
+command -v starship &> /dev/null && eval "$(starship init zsh)"
 
-# FZF integration
-[ -f ~/.fzf.zsh ] && source ~/.fzf.zsh
+# FZF integration (fzf >= 0.48 ships its own zsh integration; fall back to old installer file)
+if command -v fzf &> /dev/null && fzf --zsh &> /dev/null; then
+  source <(fzf --zsh)
+elif [ -f ~/.fzf.zsh ]; then
+  source ~/.fzf.zsh
+fi
 export FZF_DEFAULT_COMMAND='fd --type f --hidden --exclude .git'
 export FZF_CTRL_T_COMMAND="$FZF_DEFAULT_COMMAND"
 export FZF_CTRL_R_OPTS="--preview 'echo {}' --preview-window down:3:hidden:wrap --bind '?:toggle-preview'"
 
-# Syntax highlighting and auto-suggestions
-if [ -f /opt/homebrew/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh ]; then
-  source /opt/homebrew/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
-fi
+# Auto-suggestions and syntax highlighting (Homebrew on macOS, /usr/share on Fedora)
+for _dir in /opt/homebrew/share /usr/local/share /usr/share; do
+  if [ -f "$_dir/zsh-autosuggestions/zsh-autosuggestions.zsh" ]; then
+    source "$_dir/zsh-autosuggestions/zsh-autosuggestions.zsh"
+    export ZSH_AUTOSUGGEST_STRATEGY=(history)
+    bindkey '^l' autosuggest-accept
+    break
+  fi
+done
+for _dir in /opt/homebrew/share /usr/local/share /usr/share; do
+  if [ -f "$_dir/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh" ]; then
+    source "$_dir/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
+    break
+  fi
+done
+unset _dir
 
-if [ -f /opt/homebrew/share/zsh-autosuggestions/zsh-autosuggestions.zsh ]; then
-  source /opt/homebrew/share/zsh-autosuggestions/zsh-autosuggestions.zsh
-  export ZSH_AUTOSUGGEST_STRATEGY=(history)
-  bindkey '^l' autosuggest-accept
-fi
-
-# Keybindings
-bindkey -e
+# Keybindings (both normal and application cursor-key sequences)
 bindkey '^[[A' history-search-backward
+bindkey '^[OA' history-search-backward
 bindkey '^[[B' history-search-forward
+bindkey '^[OB' history-search-forward
 bindkey '^w' backward-kill-word
 bindkey '^u' backward-kill-line
 
