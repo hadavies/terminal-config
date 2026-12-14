@@ -54,7 +54,11 @@ done
 
 # 3. Pull automatically every $PULL_MINUTES minutes
 GIT_BIN="$(command -v git)"
-PULL_CMD="$GIT_BIN -C $SKILLS_DIR pull --ff-only --quiet"
+# The pull authenticates through `amp git-credential-helper`, so the job needs amp on its PATH;
+# launchd and systemd start jobs with a minimal PATH that lacks ~/.local/bin.
+JOB_PATH="/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+command -v amp >/dev/null && JOB_PATH="$(dirname "$(command -v amp)"):$JOB_PATH"
+PULL_CMD="/usr/bin/env PATH=$JOB_PATH $GIT_BIN -C $SKILLS_DIR pull --ff-only --quiet"
 
 if [[ "$(uname -s)" == "Darwin" ]]; then
   plist="$HOME/Library/LaunchAgents/$LABEL.plist"
